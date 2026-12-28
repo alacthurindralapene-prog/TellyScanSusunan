@@ -1,2 +1,0 @@
-# TellyScanSusunan
-website telly susunan
