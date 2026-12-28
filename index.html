@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#123b35">
+  <title>Production Scanning System</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Library QR scanner and Excel import/export (requires internet connection) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">PS</div>
+    <div class="brand-copy">
+      <h1>Production Scanning System</h1>
+      <p>Monitoring hasil susunan</p>
+    </div>
+    <div class="top-date" id="todayLabel"></div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <button class="nav-btn active" data-page="inputPage">＋ <span>Input Produksi</span></button>
+      <button class="nav-btn" data-page="databasePage">▤ <span>Database Produksi</span></button>
+      <button class="nav-btn" data-page="employeesPage">♙ <span>Master Karyawan</span></button>
+      <div class="side-note">
+        <b>Catatan</b>
+        <p>Data tersimpan di browser/perangkat ini. Export Excel secara berkala sebagai backup.</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="inputPage" class="page active">
+        <div class="page-heading">
+          <div><p class="eyebrow">PENCATATAN</p><h2>Input Hasil Susunan</h2><p class="muted">Scan QR karyawan, lalu masukkan hasil timbang.</p></div>
+          <span class="status-pill"><i></i> Sistem aktif</span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><span>Transaksi hari ini</span><strong id="todayTransactions">0</strong></div>
+          <div class="stat-card"><span>Total hasil hari ini</span><strong id="todayKg">0 kg</strong></div>
+          <div class="stat-card"><span>Jumlah karyawan terdaftar</span><strong id="employeeCount">0</strong></div>
+        </div>
+
+        <div class="content-grid">
+          <div class="panel">
+            <div class="panel-title"><div><h3>Identitas Karyawan</h3><p>Scan QR pada ID card atau masukkan NIK manual.</p></div></div>
+            <div class="scan-area">
+              <div id="reader" class="reader"><div class="reader-placeholder">Kamera scanner akan tampil di sini</div></div>
+              <div class="scan-actions">
+                <button class="btn btn-primary" id="startScanBtn">Buka Kamera & Scan QR</button>
+                <button class="btn btn-light" id="stopScanBtn" disabled>Matikan Kamera</button>
+              </div>
+            </div>
+            <div class="divider"><span>ATAU INPUT MANUAL</span></div>
+            <label for="nikInput">NIK / Kode Karyawan</label>
+            <div class="inline-field"><input id="nikInput" type="text" placeholder="Contoh: KRY001"><button class="btn btn-dark" id="findEmployeeBtn">Cari</button></div>
+            <div id="employeeResult" class="employee-result empty">Belum ada karyawan dipilih.</div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title"><div><h3>Detail Hasil Produksi</h3><p>Lengkapi data setelah identitas karyawan ditemukan.</p></div></div>
+            <form id="productionForm">
+              <div class="form-grid">
+                <div class="field full"><label for="prodDate">Tanggal Produksi</label><input type="date" id="prodDate" required></div>
+                <div class="field"><label for="prodSize">Size</label>
+                  <select id="prodSize" required>
+                    <option value="">Pilih size</option><option>4/12</option><option>13/20</option><option>21/30</option><option>31/40</option><option>41/60</option>
+                </div>
+                <div class="field"><label for="prodKg">Berat (KG)</label><input type="number" id="prodKg" min="0.01" step="0.01" placeholder="Contoh: 25.50" required></div>
+                <div class="field"><label for="prodShift">Shift</label><select id="prodShift"><option value="1">Shift 1</option><option value="2">Shift 2</option><option value="3">Shift 3</option></select></div>
+                <div class="field"><label for="prodNote">Keterangan</label><input type="text" id="prodNote" placeholder="Opsional"></div>
+              </div>
+              <div class="selected-summary" id="selectedSummary">Pilih karyawan terlebih dahulu sebelum menyimpan.</div>
+              <button type="submit" class="btn btn-success btn-wide" id="saveProductionBtn" disabled>Simpan Hasil Produksi</button>
+              <button type="button" class="btn btn-light btn-wide" id="resetFormBtn">Reset Form</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section id="databasePage" class="page">
+        <div class="page-heading"><div><p class="eyebrow">DATA TERSIMPAN</p><h2>Database Produksi</h2><p class="muted">Cari, periksa, hapus, dan ekspor transaksi ke Excel.</p></div>
+          <button class="btn btn-success" id="exportProductionBtn">⇩ Export Excel</button>
+        </div>
+        <div class="toolbar">
+          <input id="searchProduction" type="search" placeholder="Cari NIK, nama, atau size...">
+          <input id="filterDate" type="date" aria-label="Filter tanggal">
+          <button class="btn btn-light" id="clearFilterBtn">Reset Filter</button>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>No</th><th>Tanggal</th><th>NIK</th><th>Nama</th><th>Size</th><th>Qty (KG)</th><th>Shift</th><th>Keterangan</th><th>Aksi</th></tr></thead>
+          <tbody id="productionTableBody"></tbody></table>
+        </div>
+        <div class="table-footer"><span id="productionCountLabel">0 transaksi</span><b id="productionTotalLabel">Total: 0 kg</b></div>
+      </section>
+
+      <section id="employeesPage" class="page">
+        <div class="page-heading"><div><p class="eyebrow">DATA REFERENSI</p><h2>Master Karyawan</h2><p class="muted">Daftarkan karyawan agar QR Code dapat dikenali sistem.</p></div>
+          <button class="btn btn-success" id="exportEmployeesBtn">⇩ Export Karyawan</button>
+        </div>
+        <div class="content-grid employee-grid">
+          <div class="panel">
+            <h3 id="employeeFormTitle">Tambah Karyawan</h3>
+            <form id="employeeForm">
+              <div class="field"><label for="empNik">NIK / Kode Karyawan</label><input id="empNik" required placeholder="Contoh: KRY001"></div>
+              <div class="field"><label for="empName">Nama Karyawan</label><input id="empName" required placeholder="Nama lengkap"></div>
+              <div class="field"><label for="empPosition">Bagian / Jabatan</label><input id="empPosition" placeholder="Contoh: Kupasan"></div>
+              <div class="form-actions"><button class="btn btn-primary" type="submit" id="saveEmployeeBtn">Simpan Karyawan</button><button class="btn btn-light" type="button" id="cancelEditBtn" hidden>Batal Edit</button></div>
+            </form>
+            <div class="divider"><span>IMPORT DARI EXCEL</span></div>
+            <p class="small muted">Format kolom Excel: NIK, Nama, Jabatan. Baris pertama harus berisi judul kolom.</p>
+            <input type="file" id="importEmployeesFile" accept=".xlsx,.xls,.csv">
+          </div>
+          <div class="panel">
+            <div class="panel-title"><div><h3>Daftar Karyawan</h3><p>Data ini digunakan untuk mencocokkan QR Code.</p></div></div>
+            <input id="searchEmployees" type="search" placeholder="Cari NIK atau nama...">
+            <div class="table-wrap compact"><table><thead><tr><th>NIK</th><th>Nama</th><th>Jabatan</th><th>Aksi</th></tr></thead><tbody id="employeeTableBody"></tbody></table></div>
+          </div>
+        </div>
+        <div class="qr-help"><b>Format QR Code:</b> isi QR cukup dengan NIK/kode karyawan, misalnya <code>KRY001</code>. Jika QR berisi teks seperti <code>NIK: KRY001</code>, sistem juga akan mencoba membaca kodenya.</div>
+      </section>
+      <footer>Production Scanning System · Data lokal perangkat · Backup melalui Export Excel</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
